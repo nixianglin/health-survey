@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hi 健康岛 - 健康人格探索</title>
+    <style>
+        :root {
+            --primary: #2c9678; /* 中医绿 */
+            --accent: #e0f2f1;
+            --text: #333;
+            --bg: #f4f9f9;
+        }
+        body {
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+        }
+        .container {
+            width: 100%;
+            max-width: 600px;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            overflow: hidden;
+            position: relative;
+        }
+        .header {
+            background: var(--primary);
+            color: white;
+            padding: 30px 20px;
+            text-align: center;
+        }
+        .header h1 { margin: 0; font-size: 24px; }
+        .header p { margin: 10px 0 0; opacity: 0.9; font-size: 14px; }
+        
+        .content { padding: 30px 20px; }
+        
+        /* 进度条 */
+        .progress-bar {
+            height: 6px;
+            background: #eee;
+            width: 100%;
+        }
+        .progress-fill {
+            height: 100%;
+            background: #4db6ac;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        /* 题目样式 */
+        .question-block { display: none; animation: fadeIn 0.5s; }
+        .question-block.active { display: block; }
+        .q-title { font-size: 18px; font-weight: bold; margin-bottom: 20px; line-height: 1.5; }
+        .q-tag { 
+            display: inline-block; 
+            background: var(--accent); 
+            color: var(--primary); 
+            padding: 2px 8px; 
+            border-radius: 4px; 
+            font-size: 12px; 
+            margin-bottom: 10px;
+        }
+
+        /* 选项样式 */
+        .options { display: flex; flex-direction: column; gap: 12px; }
+        .option-btn {
+            padding: 15px;
+            border: 2px solid #eee;
+            border-radius: 12px;
+            background: white;
+            text-align: left;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 15px;
+            position: relative;
+        }
+        .option-btn:hover { border-color: var(--primary); }
+        .option-btn.selected {
+            background: var(--accent);
+            border-color: var(--primary);
+            color: var(--primary);
+            font-weight: bold;
+        }
+
+        /* 按钮 */
+        .next-btn {
+            margin-top: 25px;
+            width: 100%;
+            padding: 15px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            cursor: pointer;
+            display: none; /* 默认隐藏，多选或填空时显示 */
+        }
+        .next-btn:disabled { background: #ccc; cursor: not-allowed; }
+
+        /* 输入框 */
+        textarea {
+            width: 100%;
+            height: 80px;
+            padding: 10px;
+            border: 2px solid #eee;
+            border-radius: 10px;
+            box-sizing: border-box;
+            resize: none;
+        }
+
+        /* 结果页 */
+        .result-view { text-align: center; display: none; }
+        .result-score { font-size: 48px; color: var(--primary); font-weight: bold; margin: 20px 0; }
+        .result-type { font-size: 24px; font-weight: bold; margin-bottom: 10px; }
+        .result-card {
+            background: #f8fcfc;
+            border: 1px dashed var(--primary);
+            border-radius: 15px;
+            padding: 20px;
+            text-align: left;
+            margin-top: 20px;
+        }
+        .result-card h3 { color: var(--primary); margin-top: 0; }
+        .result-list li { margin-bottom: 8px; line-height: 1.6; }
+        
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+    
+    <div class="header" id="welcome-screen">
+        <h1>Hi 健康岛 · 人格探索</h1>
+        <p>解锁你的专属养生方案</p>
+    </div>
+
+    <div class="content">
+        <div id="intro-block">
+            <p>嘿，未来的岛主！欢迎参与 “Hi 健康岛” 创世内测调研～</p>
+            <p>这份问卷将帮你解锁专属健康人格，我们也会依据你的反馈打磨 APP。</p>
+            <button class="next-btn" style="display:block" onclick="startSurvey()">开启探索</button>
+        </div>
+
+        <div id="quiz-area"></div>
+
+        <div id="result-area" class="result-view">
+            <h2>🎉 探索完成！</h2>
+            <p>你的健康人格是：</p>
+            <div class="result-type" id="res-title"></div>
+            <div class="result-card">
+                <h3>🔍 核心特质</h3>
+                <p id="res-desc"></p>
+                <hr style="border:0; border-top:1px dashed #ccc; margin:15px 0;">
+                <h3>💊 专属口诀</h3>
+                <p id="res-mantra" style="font-weight:bold; color:#2c9678;"></p>
+                <h3>💡 养生妙招</h3>
+                <p id="res-tips"></p>
+            </div>
+            
+            <p style="font-size:12px; color:#999; margin-top:30px;">截图保存你的专属报告，未来在岛上不见不散！</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- 数据配置 (基于你的文档) ---
+    const questions = [
+        // 一、基础档案
+        {
+            id: 1, section: "基础档案", type: "single", title: "你的年龄阶段是？",
+            options: [
+                { txt: "活力少年派（18-26 岁）", score: 9 },
+                { txt: "睿智生活派（27-35 岁）", score: 10 },
+                { txt: "从容通透派（36-50 岁）", score: 8 },
+                { txt: "其他年龄段", score: 6 }
+            ]
+        },
+        {
+            id: 2, section: "基础档案", type: "single", title: "你的生活主场是？",
+            options: [
+                { txt: "校园城堡（在校学生）", score: 9 },
+                { txt: "都市丛林（职场人士）", score: 10 },
+                { txt: "自由旷野（自由职业）", score: 8 },
+                { txt: "家庭港湾（全职照料者）", score: 7 },
+                { txt: "其他神秘地带", score: 6 }
+            ]
+        },
+        {
+            id: 3, section: "基础档案", type: "single", title: "你的日常作息节奏属于？",
+            options: [
+                { txt: "日出而作型（早 6-7 点起，晚 11 点前睡）", score: 10 },
+                { txt: "标准规律型（早 7-8 点起，晚 11-12 点睡）", score: 8 },
+                { txt: "夜猫子型（早 9 点后起，凌晨 1 点后睡）", score: 3 },
+                { txt: "波动不定型（作息无规律，随情况调整）", score: 5 }
+            ]
+        },
+        // 二、健康状态
+        {
+            id: 4, section: "健康状态", type: "single", title: "日常精力值水平如何？",
+            options: [
+                { txt: "满格战神（精神饱满，全天活力在线）", score: 10 },
+                { txt: "稳健续航型（上午精力足，下午需充电）", score: 8 },
+                { txt: "省电模式（容易疲惫，能坐不站）", score: 5 },
+                { txt: "待机困难户（失眠/晚睡，白天昏沉）", score: 3 }
+            ]
+        },
+        {
+            id: 5, section: "健康状态", type: "multi", title: "最想改善的 3 个健康领域？", max: 3,
+            options: [
+                { txt: "优质睡眠", score: 3 }, { txt: "饮食均衡", score: 3 },
+                { txt: "规律运动", score: 3 }, { txt: "情绪压力", score: 3 },
+                { txt: "疲劳乏力", score: 3 }, { txt: "体重体态", score: 3 },
+                { txt: "肩颈养护", score: 3 }, { txt: "其他", score: 3 }
+            ]
+        },
+        {
+            id: 6, section: "健康状态", type: "single", title: "健康路上，最大的阻碍是？",
+            options: [
+                { txt: "时间刺客（太忙没时间）", score: 8 },
+                { txt: "惰性巨魔（难以坚持）", score: 7 },
+                { txt: "迷宫困惑（信息太多）", score: 6 },
+                { txt: "孤独感（缺乏动力）", score: 5 },
+                { txt: "预算有限", score: 4 },
+                { txt: "效果迷茫（失去信心）", score: 3 }
+            ]
+        },
+        {
+            id: 7, section: "健康状态", type: "single", title: "对自身健康状况的了解程度？",
+            options: [
+                { txt: "了如指掌", score: 10 }, { txt: "大致了解", score: 8 },
+                { txt: "模糊不清", score: 5 }, { txt: "从未关注", score: 3 }
+            ]
+        },
+        // 三、中医养生
+        {
+            id: 8, section: "中医养生", type: "single", title: "提到“中医养生”，第一感觉？",
+            options: [
+                { txt: "智慧宝藏（非常信赖）", score: 10 },
+                { txt: "半信半疑（部分有用）", score: 8 },
+                { txt: "古老秘术（神秘）", score: 5 },
+                { txt: "与我无关", score: 3 }
+            ]
+        },
+        {
+            id: 9, section: "中医养生", type: "multi", title: "愿意尝试的中医养生方式？", max: 3,
+            options: [
+                { txt: "按节气调整饮食", score: 3 }, { txt: "简单的穴位按摩", score: 3 },
+                { txt: "八段锦等养生操", score: 3 }, { txt: "体质针对性调理", score: 3 },
+                { txt: "药食同源食材", score: 3 }, { txt: "目前都不太想尝试", score: 0 }
+            ]
+        },
+        {
+            id: 10, section: "中医养生", type: "multi", title: "希望哪种形式了解中医知识？", max: 2,
+            options: [
+                { txt: "趣味插画图解", score: 4 }, { txt: "短视频教程", score: 4 },
+                { txt: "互动任务", score: 4 }, { txt: "专家解读", score: 3 },
+                { txt: "图文手册", score: 3 }
+            ]
+        },
+        // 四、APP使用
+        {
+            id: 11, section: "APP使用", type: "multi", title: "用过哪些“健康装备”？", max: 5,
+            options: [
+                { txt: "运动健身类", score: 2 }, { txt: "饮食记录类", score: 2 },
+                { txt: "冥想正念类", score: 2 }, { txt: "睡眠监测类", score: 2 },
+                { txt: "中医养生类", score: 2 }, { txt: "都是路人，没使用过", score: 0 }
+            ]
+        },
+        {
+            id: 12, section: "APP使用", type: "multi", title: "对这类 APP 最不满意的地方？", max: 5,
+            options: [
+                { txt: "太枯燥无乐趣", score: 0 }, { txt: "界面不好看", score: 0 },
+                { txt: "社交压力大", score: 0 }, { txt: "推荐不智能", score: 0 },
+                { txt: "没有坚持动力", score: 0 }, { txt: "广告太多", score: 0 },
+                { txt: "术语难懂", score: 0 }
+            ]
+        },
+        {
+            id: 13, section: "APP使用", type: "single", title: "打开健康类 APP 的核心驱动力？",
+            options: [
+                { txt: "明确目标", score: 9 }, { txt: "无聊打发时间", score: 5 },
+                { txt: "习惯养成", score: 10 }, { txt: "社交互动", score: 7 },
+                { txt: "获得奖励", score: 8 }
+            ]
+        },
+        // 五、健康岛期待
+        {
+            id: 14, section: "期待", type: "multi", title: "希望健康岛用什么方式“提醒”你？", max: 2,
+            options: [
+                { txt: "每日趣味小任务", score: 4 }, { txt: "节气养生周报", score: 4 },
+                { txt: "智能管家建议", score: 4 }, { txt: "好友互动提醒", score: 3 },
+                { txt: "不需要提醒", score: 2 }
+            ]
+        },
+        {
+            id: 15, section: "期待", type: "multi", title: "什么样的“奖励”最能激励你？", max: 2,
+            options: [
+                { txt: "虚拟成就（徽章等级）", score: 4 }, { txt: "成长可视化", score: 4 },
+                { txt: "社交荣誉", score: 3 }, { txt: "实体奖励", score: 3 },
+                { txt: "知识解锁", score: 4 }
+            ]
+        },
+        {
+            id: 16, section: "期待", type: "single", title: "希望岛上有“社交”功能吗？",
+            options: [
+                { txt: "希望！组队打卡", score: 8 }, { txt: "接受轻社交", score: 6 },
+                { txt: "完全不要", score: 4 }
+            ]
+        },
+        {
+            id: 17, section: "期待", type: "single", title: "如果组队，喜欢哪种模式？",
+            options: [
+                { txt: "2-4 人熟人小队", score: 8 }, { txt: "大的主题社群", score: 7 },
+                { txt: "随机匹配队友", score: 6 }, { txt: "不考虑组队", score: 4 }
+            ]
+        },
+        {
+            id: 18, section: "期待", type: "single", title: "能接受的每日健康任务时长？",
+            options: [
+                { txt: "5 分钟以内", score: 9 }, { txt: "5-10 分钟", score: 10 },
+                { txt: "10-20 分钟", score: 8 }, { txt: "20 分钟以上", score: 7 }
+            ]
+        },
+        {
+            id: 19, section: "期待", type: "single", title: "愿意为“高级会员”付费吗？",
+            options: [
+                { txt: "愿意，如果满意", score: 9 }, { txt: "可能，看权益", score: 8 },
+                { txt: "倾向免费看广告", score: 6 }, { txt: "完全不愿意", score: 4 }
+            ]
+        },
+        // 六、开放题（不计分）
+        {
+            id: 20, section: "终极许愿", type: "text", title: "如果有个魔法瞬间解决一个健康烦恼？",
+            placeholder: "例如：不再失眠、拥有马甲线..."
+        },
+        {
+            id: 21, section: "终极许愿", type: "text", title: "对健康 APP 还有什么奇思妙想？",
+            placeholder: "畅所欲言..."
+        }
+    ];
+
+    const results = [
+        { min: 120, title: "健康自律型", 
+          desc: "作息规律、精力充沛，主动关注健康，愿意尝试各类养生方式。", 
+          mantra: "早睡早起不熬夜，三餐均衡不挑食，动则有度静有法，健康 buff 叠满啦！",
+          tips: "每周加 1 次传统养生操（八段锦 5 分钟），节气换 1 种药食同源食材（立春吃芽、立秋吃梨）。" 
+        },
+        { min: 105, title: "实用主义型", 
+          desc: "注重效果与实用性，反感花哨形式，目标明确。", 
+          mantra: "不搞花哨不绕弯，对症施策才管用，数据说话见效果，实用方法记心中！",
+          tips: "肩颈不适练 “靠墙收背”（每次 2 分钟），失眠用 “睡前泡脚 10 分钟”。" 
+        },
+        { min: 90, title: "养生好奇型", 
+          desc: "对中医养生充满兴趣但了解不深，喜欢新鲜形式。", 
+          mantra: "养生不用死记硬背，趣味互动最对味，插画动画加任务，传统智慧轻松会！",
+          tips: "跟着动态图解学按合谷穴（头痛见效），用节气插画做饮食搭配。" 
+        },
+        { min: 75, title: "社交驱动型", 
+          desc: "独自行动缺乏动力，依赖他人监督与互动。", 
+          mantra: "好友组队齐上阵，互相监督不犯困，PK 打卡赢徽章，健康路上不孤单！",
+          tips: "和队友约定 “每日同步早起打卡”，每周组队完成 1 次共同任务（如一起学套养生操）。" 
+        },
+        { min: 60, title: "心有余而力不足型", 
+          desc: "有健康意识，明确自身问题，但因时间、惰性等原因难以坚持。", 
+          mantra: "5 分钟不算少，碎片时间用得好，小任务来打卡，健康不用费老大！",
+          tips: "晨起喝杯 300ml 温水，久坐做 3 分钟肩颈拉伸，睡前按 5 分钟涌泉穴。" 
+        },
+        { min: 0, title: "迷茫探索型", 
+          desc: "不清楚自身健康问题，信息筛选困难，缺乏明确方向。", 
+          mantra: "先测体质再出招，不用盲目到处找，基础养护打地基，健康方向不跑偏！",
+          tips: "优先改善睡眠（固定睡前 1 小时不看屏），饮食先做到 “三餐定时、少重油盐”。" 
+        }
+    ];
+
+    let currentQIndex = 0;
+    let totalScore = 0;
+    let currentSelections = []; // 用于多选
+
+    function startSurvey() {
+        document.getElementById('welcome-screen').style.display = 'none';
+        document.getElementById('intro-block').style.display = 'none';
+        renderQuestion();
+    }
+
+    function renderQuestion() {
+        const q = questions[currentQIndex];
+        const area = document.getElementById('quiz-area');
+        area.innerHTML = '';
+        currentSelections = []; // 重置当前选择
+
+        // 更新进度条
+        const percent = ((currentQIndex) / questions.length) * 100;
+        document.getElementById('progress').style.width = percent + '%';
+
+        const div = document.createElement('div');
+        div.className = 'question-block active';
+        
+        // 标签与标题
+        let html = `<span class="q-tag">${q.section}</span>`;
+        html += `<div class="q-title">${currentQIndex + 1}. ${q.title}`;
+        if(q.type === 'multi') html += ` <span style="font-size:14px;color:#666;font-weight:normal">(多选，最多${q.max}项)</span>`;
+        html += `</div>`;
+
+        // 选项或输入框
+        if (q.type === 'text') {
+            html += `<textarea placeholder="${q.placeholder}"></textarea>`;
+            html += `<button class="next-btn" style="display:block" onclick="handleNext()">提交，下一题</button>`;
+        } else {
+            html += `<div class="options">`;
+            q.options.forEach((opt, idx) => {
+                html += `<div class="option-btn" onclick="selectOption(this, ${idx}, ${opt.score})">${opt.txt}</div>`;
+            });
+            html += `</div>`;
+            // 多选需要确认按钮
+            if (q.type === 'multi') {
+                html += `<button id="confirm-btn" class="next-btn" onclick="handleNext()" disabled>选好了</button>`;
+            }
+        }
+        
+        div.innerHTML = html;
+        area.appendChild(div);
+    }
+
+    function selectOption(btn, index, score) {
+        const q = questions[currentQIndex];
+
+        if (q.type === 'single') {
+            // 单选直接计分并跳下一题
+            totalScore += score;
+            setTimeout(() => {
+                nextQuestion();
+            }, 200); // 轻微延迟增加交互感
+        } else if (q.type === 'multi') {
+            // 多选逻辑
+            if (btn.classList.contains('selected')) {
+                // 取消选择
+                btn.classList.remove('selected');
+                currentSelections = currentSelections.filter(i => i.index !== index);
+            } else {
+                // 限制最大选择数
+                if (currentSelections.length >= q.max) {
+                    alert(`本题最多选择 ${q.max} 项哦`);
+                    return;
+                }
+                // 选择
+                btn.classList.add('selected');
+                currentSelections.push({ index, score });
+            }
+            
+            // 更新按钮状态
+            const confirmBtn = document.getElementById('confirm-btn');
+            confirmBtn.style.display = 'block';
+            confirmBtn.disabled = currentSelections.length === 0;
+            if(currentSelections.length > 0) {
+                confirmBtn.innerText = `选好了 (${currentSelections.length}/${q.max})`;
+            } else {
+                confirmBtn.innerText = '请选择';
+            }
+        }
+    }
+
+    function handleNext() {
+        const q = questions[currentQIndex];
+        if (q.type === 'multi') {
+            currentSelections.forEach(item => totalScore += item.score);
+        }
+        // 文本题不计分，直接过
+        nextQuestion();
+    }
+
+    function nextQuestion() {
+        currentQIndex++;
+        if (currentQIndex < questions.length) {
+            renderQuestion();
+        } else {
+            showResult();
+        }
+    }
+
+    function showResult() {
+        document.getElementById('quiz-area').style.display = 'none';
+        document.getElementById('progress').style.width = '100%';
+        
+        // 计算结果
+        // 满分大约150，按照你的区间寻找
+        let myResult = results[results.length - 1]; // 默认最低分类型
+        for (let i = 0; i < results.length; i++) {
+            if (totalScore >= results[i].min) {
+                myResult = results[i];
+                break;
+            }
+        }
+
+        document.getElementById('res-title').innerText = myResult.title;
+        // document.getElementById('res-score').innerText = totalScore; // 如果不想显示分数可注释
+        document.getElementById('res-desc').innerText = myResult.desc;
+        document.getElementById('res-mantra').innerText = myResult.mantra;
+        document.getElementById('res-tips').innerText = myResult.tips;
+
+        document.getElementById('result-area').style.display = 'block';
+    }
+</script>
+
+</body>
+</html>
